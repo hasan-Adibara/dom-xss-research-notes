@@ -90,6 +90,52 @@ If your only XSS telemetry is WAF logs, you have zero telemetry for this entire 
 One finding that keeps recurring, and it never stops being funny: on three separate SPA audits, the page's own marketing/analytics tag manager was the sink -- a third-party script the security team had never reviewed accepted a URL parameter into `innerHTML`. The application code was clean; the bug was purchased.
 
 **DOM XSS is not an injection bug you missed -- it is proof that your trust perimeter ends at the server, and the attacker found where it ends.**
+## The dialectic: the strongest defense, stated honestly
+
+The strongest client-side XSS posture I have reviewed: a strict CSP with no `unsafe-inline` on script (nonces or hashes only), `strict-dynamic` for loader scripts, Trusted Types enforced so no DOM sink receives a raw string, all rich text sanitized server-side and again client-side with DOMPurify configured to a strict allowlist, `innerHTML` and `document.write` banned by lint rule and code review, frameworks used in their safe-by-default mode, and a regression suite that renders known-payload corpora against every sink in the build.
+
+The bypass evolution, each rung from real engagements. CSP dies to the gadget it must trust: with `strict-dynamic`, one whitelisted loader script that does `eval`-adjacent JSONP or loads a script from a user-influenced parameter, and the policy's own root of trust writes the payload. Trusted Types die to the sink wrapped in a default policy: a team adds a permissive default policy to stop console errors, and every sink in the app now sanitizes by passing through -- enforcement converted into rubber stamping by one line of code. Lint bans die to the escape hatches: `outerHTML`, `insertAdjacentHTML`, jQuery's `$(html)`, and the third-party widget vendored into the bundle that uses all three. Frameworks die to the door developers open on purpose: `dangerouslySetInnerHTML` for "trusted" CMS content, which is stored XSS with a code-review signature. Where the defense genuinely holds: against reflected and stored payloads that travel the classic route from parameter to sink.
+
+## End-to-end trace: one hash fragment, from landing page to admin session
+
+Follow one artifact: a DOM XSS in the app's client-side router, and its sixty seconds.
+
+1. Delivery. The victim clicks a crafted link; the payload rides the URL fragment, which never reaches the server, so no server log records it.
+2. Sink. The router reads `location.hash` and assigns it into an element via `innerHTML` to render a title. Transition: a rendering shortcut becomes code execution in the page's origin.
+3. Transition: execution becomes data theft without touching a cookie.
+4. Action.
+5. Cleanup. The script rewrites `location.hash` to a benign value and removes its own DOM node.
+6. Blindness. Server logs show a normal page load and normal API calls from an authenticated session; nothing flags it. Transition: exploitation succeeds precisely because it never happened on the server.
+
+The audit lesson: every server-side control in the v3 review was correctly configured, and none of them saw any step of this trace. DOM XSS must be hunted in the browser, where the attack actually runs.
+
+## Actor tiers: the same sink, three opponents
+
+Organized intrusion set: maps the SPA's client-side routes and data flows in advance, crafts a payload against one specific sink, and delivers it to a small set of targets -- finance users, admins -- via a lure that matches an ongoing business conversation. Defenders see individual sessions making one odd API call each; the tell is the same unauthenticated referer pattern across unrelated accounts.
+
+Advanced actor: does not need your sink to execute at all. Server logs stay clean; detection requires client-side telemetry such as script integrity monitoring.
+
+## Detection engineering artifact: Trusted Types violation reporting
+
+The control that catches hop 2 class-wide, not per payload: enforce Trusted Types and ship violation reports to a collector. Configuration:
+
+```http
+Content-Security-Policy:
+require-trusted-types-for 'script';
+trusted-types default dompurify;
+report-uri /csp-report;
+report-to csp-endpoint
+```
+
+False-positive budget, argued honestly: the first weeks of enforcement produce thousands of violations, and most are one reusable pattern -- a single widget assigning HTML. The cost you cannot waive: a report collector with alerting on new source-file attribution -- a violation from a file never seen before is the signal, volume from known ones is not. That reporting is also the remediation for the audit gap that let the trace run blind -- the rule and the fix are the same purchase.
+
+## What I would hunt next
+
+Three surfaces this topic implies. The Trusted Types policy surface: which policies are registered, what the default policy actually does, and whether any sink bypasses through a permissive wrapper -- one permissive policy is no policy. And the client-side data-flow review from hash, postMessage, and IndexedDB into sinks, since those inputs never appear in server logs and therefore never appear in server-side testing. The CSP is the visible promise; hunt the code it is forced to trust.
+
+---
+
+**Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
 
 ---
 
