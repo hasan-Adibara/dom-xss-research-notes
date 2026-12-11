@@ -1,0 +1,22 @@
+# Lab: DOM XSS -- offline source-to-sink tracer (maps to v5-poc/dom-xss-research-notes-poc.py)
+# Scope: classify an embedded JS fixture set into sink families, trace source-to-sink reachability,
+#        check postMessage origin validation, run a static pollution probe, and test a transform filter.
+# No browser, no HTTP, nothing is executed. Time: about 5 minutes.
+#
+## Steps
+# 1. Verify python exists:
+#      python --version          # 3.8+ is fine
+# 2. Run the tracer:
+#      python v5-poc/dom-xss-research-notes-poc.py
+# 3. Expected output (verified):
+#      - Section 1: 8 fixture lines classified (HTML=3, URL=1, JS-EXEC=1, none=3)
+#      - Section 2: REACHABLE router.js location.hash -> HTML (one click); reachable-flows=1
+#      - Section 3: postMessage-fails=1/2 (host.js has no e.origin check)
+#      - Section 4: pollution=yes (recursive merge walks __proto__ onto Object.prototype)
+#      - Section 5: transform-bypass=yes (.replace(/</g,'') does not stop the payload)
+#      - SUMMARY: sinks=8 classified(3 families) reachable-flows=1 postMessage-fails=1/2 pollution=yes transform-bypass=yes
+# 4. Optional live variant (your own app, your own session): run the README's grep pass over your
+#      bundle, then instrument with a debugger breakpoint and trace one hit end to end.
+#
+## Teardown
+# Nothing to tear down -- the script is read-only and writes no files.
