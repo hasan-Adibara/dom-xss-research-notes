@@ -43,7 +43,7 @@ console.log({}.polluted);   // "yes" == recursive merge with a __proto__ gadget 
 
 Why does sink-to-source tracing keep missing bugs in shipped code? The transform layer between them: sanitizers configured per-call (DOMPurify with custom hooks, sanitize-html presets), framework auto-escaping that a single `bypassSecurityTrustHtml`-class escape hatch disables, URL encoders applied at the wrong layer, and -- my favorite repeat finding -- a `.replace(/</g,'')` that strips opening brackets but survives `<img src=x onerror=...>` rebalancing in innerHTML contexts where the parser reconstructs the tag. None of these appear in a sink grep; all appear when you trace one source end to end with the browser's actual parser doing the work.
 
-## The operator decision path
+## The operator's forks
 
 A DOM audit forks early, and the forks punish the obvious choices. Fork one: grep the bundle or trace the runtime. The tempting option is grep, because it covers a 2 MB bundle in seconds and produces a tidy sink inventory. It is the wrong turn more often than not -- minified bundles alias sinks (`n.innerHTML` reads the same, but `e(t)` wrapping `Function` does not), and greps find nothing in bundled template strings. The right move is grep as a map and runtime tracing as the terrain: instrument with DOM Invader or a debugger breakpoint, then drive the real UI. Fork two: which sinks get manual verification? The tempting option is the sinks closest to the source you already control, because that closes tickets fastest. The wrong turn is skipping the exotic sink -- string-typed `setTimeout`, `script.src` built from config -- because frameworks do not auto-escape those, so their exploitability rate is several times the `innerHTML` sinks everyone checks. Fork three, the one that ends engagements: when a payload dies at a sanitizer, the tempting conclusion is "mitigated, move on." Wrong turn -- the correct question is what the sanitizer was configured to allow, because per-call hooks and custom configs are exactly where bypasses live. My rule: a sanitizer is a finding to attack, not a reason to stop, until I have read its configuration with my own eyes.
 
@@ -66,7 +66,7 @@ Not every finding in this space deserves the same weight, and the table below is
 
 A sanitizer in the path is not a control until it survives its bypass attempts, and an `unsafe-inline` policy is not a defense at all -- it is the absence of one, documented.
 
-## Opsec and cost accounting for the tester
+## Noise pricing for the tester
 
 This is the cheapest class in the report to test and I say so openly, because the cost asymmetry shapes engagement design. Testing happens in my own browser against my own session: no production requests with malicious bodies, no WAF log entries, no IDS signatures -- the total server-side artifact of a two-day DOM audit is the normal page loads anyone's browsing produces. The loudest step is not the XSS work at all; it is proving impact with an exfiltration callback, which puts one request to an external host in the egress logs. I keep that to a single controlled callback against a domain named in the rules of engagement. The opsec rule falls straight out of the horizon model: work past the horizon and you are invisible by physics; work in front of it and every request is a receipt.
 
@@ -91,13 +91,13 @@ One finding that keeps recurring: on three separate SPA audits, the page's own m
 
 **DOM XSS is not an injection bug you missed -- it is proof that your trust perimeter ends at the server, and the attacker found where it ends.**
 
-## The dialectic: the strongest defense, stated honestly
+## The honest counterargument: the strongest defense, stated honestly
 
 The strongest client-side XSS posture I have reviewed: a strict CSP with no `unsafe-inline` on script (nonces or hashes only), `strict-dynamic` for loader scripts, Trusted Types enforced so no DOM sink receives a raw string, rich text sanitized server-side and again client-side with DOMPurify on a strict allowlist, `innerHTML` and `document.write` banned by lint rule and code review, frameworks in their safe-by-default mode, and a regression suite that renders known-payload corpora against every sink in the build.
 
 The bypass evolution, each rung from real engagements. CSP dies to the gadget it must trust: with `strict-dynamic`, one whitelisted loader script that does `eval`-adjacent JSONP or loads a script from a user-influenced parameter, and the policy's own root of trust writes the payload. Trusted Types die to the sink wrapped in a default policy: a team adds a permissive default policy to stop console errors, and every sink in the app now sanitizes by passing through -- enforcement converted into rubber stamping by one line of code. Lint bans die to the escape hatches: `outerHTML`, `insertAdjacentHTML`, jQuery's `$(html)`, and the third-party widget vendored into the bundle that uses all three. Frameworks die to the door developers open on purpose: `dangerouslySetInnerHTML` for "trusted" CMS content. Where the defense genuinely holds: against reflected and stored payloads that travel the classic route from parameter to sink.
 
-## End-to-end trace: one hash fragment, from landing page to admin session
+## A full walk-through: one hash fragment, from landing page to admin session
 
 Follow one artifact: a DOM XSS in the app's client-side router, and its sixty seconds.
 
