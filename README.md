@@ -154,12 +154,12 @@ The companion lab (`v5-lab/dom-xss-research-notes-lab.yml`) runs the same five c
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
 
-## The senior layer
+## The next level
 
-### Where it breaks at scale
+### When the estate gets big
 Source-sink scanning runs out of value the moment the app ships a bundler, because the sink no longer lives where the grep found it — it lives three transforms away, inside a component library the app does not own. The senior failure is auditing only first-party code. Modern DOM XSS is a property of the *supply chain*: an outdated DOMPurify, a jQuery plugin calling `html()`, a web component that accepts markup as an attribute.
 
-### The advanced variant
+### Past the playbook
 Work the framework boundary. DOM clobbering against the app's own globals, prototype pollution reaching a `dangerouslySetInnerHTML`, client-side template injection inside a framework's own expression syntax — these survive every reflective-input scanner because no HTTP payload ever contains script. Practice on the app's error and telemetry paths: the code that renders *failure* state is the code nobody reviews.
 
 ### The hand-off
